@@ -1,28 +1,64 @@
-import { GRAPH_EDGES, SPEED_PRESETS, stepIntervalMs, type Frame } from '../utils/simulationEngine'
+import {
+  SPEED_PRESETS,
+  stepIntervalMs,
+  type Frame,
+  type GraphDefinition,
+} from '../utils/simulationEngine'
 
 export function SimulationStage({
   kind,
   frame,
+  graph,
   speed = 1,
   compact = false,
 }: {
   kind: 'array' | 'graph'
   frame: Frame
+  graph?: GraphDefinition
   speed?: number
   compact?: boolean
 }) {
   const transitionMs = Math.min(250, Math.max(60, Math.round(stepIntervalMs(speed) * 0.6)))
   if (kind === 'graph') {
+    if (!graph) throw new Error('Graph simulation is missing its input graph.')
+    const positions = graph.nodes.map((_, index) => {
+      const angle = -Math.PI / 2 + (2 * Math.PI * index) / graph.nodes.length
+      return {
+        x: 500 + 400 * Math.cos(angle),
+        y: 240 + 170 * Math.sin(angle),
+      }
+    })
     return (
       <div className={`sim-stage${compact ? ' sim-stage-compact' : ''}`}>
-        <div className="sim-graph">
-          {GRAPH_EDGES.map(([from, to]) => <span className="graph-edge" key={`${from}-${to}`} />)}
-          {Array.from({ length: 6 }, (_, index) => (
+        <div className="graph-input-summary">
+          <div><strong>Đỉnh:</strong><span>{graph.nodes.join(', ')}</span></div>
+          <div><strong>Cạnh vô hướng:</strong><span>{graph.edges.map(({ from, to, weight }) => `${graph.nodes[from]}-${graph.nodes[to]} (${weight})`).join(' · ')}</span></div>
+          <div><strong>Bắt đầu:</strong><span>{graph.nodes[graph.startNode]}</span></div>
+        </div>
+        <div className="sim-graph" role="img" aria-label={`Đồ thị đầu vào gồm các đỉnh ${graph.nodes.join(', ')} và các cạnh có trọng số`}>
+          <svg aria-hidden="true" className="graph-edges" preserveAspectRatio="none" viewBox="0 0 1000 480">
+            {graph.edges.map(({ from, to, weight }) => {
+              const start = positions[from]
+              const end = positions[to]
+              const middleX = (start.x + end.x) / 2
+              const middleY = (start.y + end.y) / 2
+              return (
+                <g key={`${from}-${to}`}>
+                  <line className="graph-edge" x1={start.x} y1={start.y} x2={end.x} y2={end.y} />
+                  <rect className="graph-edge-weight-bg" height="28" rx="12" width="38" x={middleX - 19} y={middleY - 14} />
+                  <text className="graph-edge-weight" textAnchor="middle" x={middleX} y={middleY + 5}>{weight}</text>
+                </g>
+              )
+            })}
+          </svg>
+          {graph.nodes.map((node, index) => (
             <span
               className={`graph-node${frame.active.includes(index) ? ' graph-node-active' : frame.visited?.includes(index) ? ' graph-node-visited' : ''}`}
-              key={index}
+              key={node}
+              style={{ left: `${positions[index].x / 10}%`, top: `${positions[index].y / 4.8}%` }}
             >
-              {frame.nodeLabels?.[index] ?? String.fromCharCode(65 + index)}
+              <span>{frame.nodeLabels?.[index] ?? node}</span>
+              {frame.nodeValues && <small>{frame.nodeValues[index]}</small>}
             </span>
           ))}
         </div>

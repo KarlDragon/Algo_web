@@ -1160,6 +1160,19 @@ select:focus-visible {
   gap: 0.7rem;
 }
 
+.graph-inputs {
+  display: grid;
+  grid-template-columns: minmax(8rem, 0.8fr) minmax(15rem, 2fr) minmax(6rem, 0.5fr) auto;
+  align-items: end;
+}
+
+.graph-input-hint {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.68rem;
+}
+
 .sim-inputs label {
   flex: 1;
   min-width: 10rem;
@@ -1267,30 +1280,75 @@ select:focus-visible {
 
 .sim-graph {
   position: relative;
+  width: 100%;
+  min-height: 18rem;
+}
+
+.graph-input-summary {
   display: grid;
-  width: min(100%, 38rem);
-  min-height: 13rem;
-  grid-template-columns: repeat(3, 1fr);
-  align-items: center;
-  justify-items: center;
-  margin: auto;
+  gap: 0.45rem;
+  padding: 0.75rem;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.72rem;
+}
+
+.graph-input-summary > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.6rem;
+  min-width: 0;
+}
+
+.graph-input-summary strong {
+  flex: 0 0 auto;
+}
+
+.graph-input-summary span {
+  overflow-wrap: anywhere;
+  color: var(--muted);
+}
+
+.graph-edges {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
 }
 
 .graph-node {
+  position: absolute;
   z-index: 1;
-  display: grid;
-  width: 2.8rem;
-  height: 2.8rem;
-  place-items: center;
+  display: flex;
+  width: 3.7rem;
+  height: 3.7rem;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   border: 1px solid #7283a3;
   border-radius: 50%;
   background: #1d2842;
   color: #e2e8f0;
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1.1;
+  transform: translate(-50%, -50%);
+}
+
+.graph-node small {
+  margin-top: 0.15rem;
+  color: var(--muted);
+  font-size: 0.62rem;
+  font-weight: 600;
 }
 
 .graph-node-active { border-color: #67e8f9; background: #0e7490; box-shadow: 0 0 20px #06b6d455; }
 .graph-node-visited { border-color: #34d399; background: #154235; color: #6ee7b7; }
-.graph-edge { display: none; }
+.graph-edge { stroke: #71809a; stroke-width: 3; vector-effect: non-scaling-stroke; }
+.graph-edge-weight-bg { fill: #1a263d; stroke: #71809a; stroke-width: 1.5; }
+.graph-edge-weight { fill: #e2e8f0; font-size: 18px; font-weight: 700; }
 
 .complexity-grid {
   display: grid;
@@ -1721,8 +1779,13 @@ select:focus-visible {
 
 :root[data-theme="light"] .search-box input,
 :root[data-theme="light"] .compare-picker-controls select,
+:root[data-theme="light"] .compare-sim-inputs input,
+:root[data-theme="light"] .compare-sim-inputs select,
+:root[data-theme="light"] .compare-lang-select,
 :root[data-theme="light"] .benchmark-controls select,
 :root[data-theme="light"] .code-block {
+  border-color: var(--line);
+  background-color: #ffffff;
   color: #263247;
 }
 
@@ -1745,6 +1808,31 @@ select:focus-visible {
   background: #eef1f6;
 }
 
+:root[data-theme="light"] .graph-edge {
+  stroke: #8491a5;
+}
+
+:root[data-theme="light"] .graph-edge-weight-bg {
+  fill: #ffffff;
+  stroke: #aab4c5;
+}
+
+:root[data-theme="light"] .graph-edge-weight {
+  fill: #263247;
+}
+
+:root[data-theme="light"] .graph-node-visited {
+  border-color: #34a773;
+  background: #daf4e6;
+  color: #17653b;
+}
+
+:root[data-theme="light"] .graph-node-active {
+  border-color: #168b9a;
+  background: #c9f0f3;
+  color: #14515a;
+}
+
 :root[data-theme="light"] .history-progress {
   background: #e7eaf1;
 }
@@ -1755,13 +1843,43 @@ select:focus-visible {
   color: #34425a;
 }
 
+.compare-sim-panel > .graph-input-hint {
+  margin-top: 0.5rem;
+}
+
 @media (max-width: 760px) {
+  .graph-inputs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .graph-inputs label:nth-child(2) {
+    grid-column: 1 / -1;
+  }
+
   :root[data-theme="light"] .search-box:focus-within {
     background: #ffffff;
   }
 }
 
 @media (max-width: 520px) {
+  .graph-inputs {
+    grid-template-columns: 1fr;
+  }
+
+  .graph-inputs label:nth-child(2),
+  .graph-input-hint {
+    grid-column: auto;
+  }
+
+  .sim-graph {
+    min-height: 15rem;
+  }
+
+  .graph-node {
+    width: 3.1rem;
+    height: 3.1rem;
+  }
+
   .auth-card { padding: 1.4rem; }
   .workspace-content { padding-top: 1.2rem; }
   .topbar-title h1 { font-size: 0.85rem; }

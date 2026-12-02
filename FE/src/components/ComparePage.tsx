@@ -5,11 +5,14 @@ import { benchmarkAlgorithm, compareAlgorithms, getAlgorithms } from '../service
 import { formatDuration, LANGUAGE_DISPLAY_NAMES, languageLabel } from '../utils/formatters'
 import {
   createSimulation,
+  DEFAULT_GRAPH_INPUT,
   DEFAULT_SIM_VALUES,
   isGraphSlug,
   isSearchSlug,
+  parseGraphInput,
   SIMULATABLE_SLUGS,
   stepIntervalMs,
+  type GraphDefinition,
   type Simulation,
 } from '../utils/simulationEngine'
 import { SimulationStage, SpeedControl } from './SimulationVisuals'
@@ -48,6 +51,9 @@ export default function ComparePage({ ids: initialIds }: Props) {
   // Simultaneous simulation & benchmark state
   const [valuesText, setValuesText] = useState(DEFAULT_SIM_VALUES.join(', '))
   const [targetText, setTargetText] = useState('45')
+  const [graphNodesText, setGraphNodesText] = useState(DEFAULT_GRAPH_INPUT.nodes)
+  const [graphEdgesText, setGraphEdgesText] = useState(DEFAULT_GRAPH_INPUT.edges)
+  const [graphStartText, setGraphStartText] = useState(DEFAULT_GRAPH_INPUT.startNode)
   const [benchMode, setBenchMode] = useState<'preset' | 'current'>('preset')
   const [presetSize, setPresetSize] = useState<number>(500)
   const [arrayOrder, setArrayOrder] = useState<'random' | 'reversed' | 'sorted'>('random')
@@ -122,6 +128,7 @@ export default function ComparePage({ ids: initialIds }: Props) {
     [available],
   )
   const availableToAdd = available.filter((item) => !selected.includes(item.slug))
+  const hasGraphAlgo = comparison.some((item) => isGraphSlug(item.slug))
   const hasSearchAlgo = comparison.some((item) => isSearchSlug(item.slug))
   const hasArrayAlgo = comparison.some((item) => !isGraphSlug(item.slug))
   const simulatableItems = comparison.filter(
@@ -147,18 +154,41 @@ export default function ComparePage({ ids: initialIds }: Props) {
     return algoLanguages[slug] ?? defaultLanguage
   }
 
-  function parseInputs(): { values: number[]; target: number } | null {
-    const parsed = valuesText.split(',').map((item) => Number(item.trim()))
-    if (parsed.length < 2 || parsed.length > 20 || parsed.some((value) => !Number.isFinite(value))) {
-      setSimError('Nhập từ 2 đến 20 số, phân tách bằng dấu phẩy.')
-      return null
+  function parseInputs(): { values: number[]; target: number; graph?: GraphDefinition } | null {
+    let values = DEFAULT_SIM_VALUES
+    let target = 45
+    const hasArraySimulation = comparison.some(
+      (item) => item.has_simulation && SIMULATABLE_SLUGS.has(item.slug) && !isGraphSlug(item.slug),
+    )
+    if (hasArraySimulation) {
+      const parsedValues = valuesText.split(',').map((item) => Number(item.trim()))
+      if (parsedValues.length < 2 || parsedValues.length > 20 || parsedValues.some((value) => !Number.isFinite(value))) {
+        setSimError('Nhập từ 2 đến 20 số, phân tách bằng dấu phẩy.')
+        return null
+      }
+      values = parsedValues.map((value) => Math.trunc(value))
     }
-    const target = Number(targetText)
-    if (hasSearchAlgo && !Number.isFinite(target)) {
-      setSimError('Giá trị cần tìm phải là một số hợp lệ.')
-      return null
+
+    if (hasSearchAlgo) {
+      const parsedTarget = Number(targetText)
+      if (!Number.isFinite(parsedTarget)) {
+        setSimError('Giá trị cần tìm phải là một số hợp lệ.')
+        return null
+      }
+      target = Math.trunc(parsedTarget)
     }
-    return { values: parsed.map((v) => Math.trunc(v)), target: Math.trunc(target) }
+
+    let graph: GraphDefinition | undefined
+    if (comparison.some((item) => item.has_simulation && isGraphSlug(item.slug))) {
+      const parsedGraph = parseGraphInput(graphNodesText, graphEdgesText, graphStartText)
+      if (!parsedGraph.ok) {
+        setSimError(parsedGraph.error)
+        return null
+      }
+      graph = parsedGraph.graph
+    }
+
+    return { values, target, graph }
   }
 
   async function benchmarkSingle(slug: string, language: string, parsed: { values: number[]; target: number }) {
@@ -217,7 +247,15 @@ export default function ComparePage({ ids: initialIds }: Props) {
 
     const nextSims: Record<string, Simulation> = {}
     for (const item of simulatableItems) {
-      nextSims[item.slug] = createSimulation(item.slug, parsed.values, parsed.target)
+      if (isGraphSlug(item.slug)) {
+        if (!parsed.graph) {
+          setSimError('Thiếu dữ liệu đầu vào cho mô phỏng đồ thị.')
+          return
+        }
+        nextSims[item.slug] = createSimulation(item.slug, { kind: 'graph', graph: parsed.graph })
+      } else {
+        nextSims[item.slug] = createSimulation(item.slug, { kind: 'array', values: parsed.values, target: parsed.target })
+      }
     }
     setSimulations(nextSims)
     setStep(0)
@@ -330,14 +368,28 @@ export default function ComparePage({ ids: initialIds }: Props) {
             </div>
 
             <div className="compare-sim-inputs">
-              <label>
+              {hasArrayAlgo && <label>
                 Dữ liệu mảng mô phỏng
                 <input
                   aria-label="Mảng số so sánh"
                   onChange={(event) => setValuesText(event.target.value)}
                   value={valuesText}
                 />
-              </label>
+              </label>}
+              {hasGraphAlgo && <>
+                <label>
+                  Danh sách đỉnh đồ thị
+                  <input aria-label="Danh sách đỉnh đồ thị so sánh" onChange={(event) => setGraphNodesText(event.target.value)} value={graphNodesText} />
+                </label>
+                <label>
+                  Danh sách cạnh vô hướng (A-B:4)
+                  <input aria-label="Danh sách cạnh đồ thị so sánh" onChange={(event) => setGraphEdgesText(event.target.value)} value={graphEdgesText} />
+                </label>
+                <label>
+                  Đỉnh bắt đầu
+                  <input aria-label="Đỉnh bắt đầu đồ thị so sánh" maxLength={1} onChange={(event) => setGraphStartText(event.target.value)} value={graphStartText} />
+                </label>
+              </>}
               {hasSearchAlgo && (
                 <label>
                   Giá trị cần tìm
@@ -398,6 +450,7 @@ export default function ComparePage({ ids: initialIds }: Props) {
                 </label>
               )}
             </div>
+            {hasGraphAlgo && <p className="graph-input-hint">Cạnh nhập theo dạng A-B:4; trọng số có thể bỏ trống (mặc định 1) và chỉ ảnh hưởng đến Dijkstra.</p>}
 
             {simError && <p className="sim-error" role="alert">{simError}</p>}
 
@@ -457,7 +510,13 @@ export default function ComparePage({ ids: initialIds }: Props) {
 
                     {canSim && frame && sim.kind !== 'unsupported' && (
                       <>
-                        <SimulationStage compact frame={frame} kind={sim.kind} speed={speed} />
+                        <SimulationStage
+                          compact
+                          frame={frame}
+                          graph={sim.kind === 'graph' ? sim.graph : undefined}
+                          kind={sim.kind}
+                          speed={speed}
+                        />
                         <div className="compare-sim-status">
                           <span className="compare-sim-msg">{frame.message}</span>
                           <span className={`compare-step-badge${done ? ' compare-step-done' : ''}`}>

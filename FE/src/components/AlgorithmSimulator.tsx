@@ -5,9 +5,11 @@ import { benchmarkAlgorithm } from '../services/contentService'
 import { formatDuration, languageLabel } from '../utils/formatters'
 import {
   createSimulation,
+  DEFAULT_GRAPH_INPUT,
   DEFAULT_SIM_VALUES,
   isGraphSlug,
   isSearchSlug,
+  parseGraphInput,
   SIMULATABLE_SLUGS,
   stepIntervalMs,
   type Simulation,
@@ -63,6 +65,9 @@ export default function AlgorithmSimulator({
 }: Props) {
   const [valuesText, setValuesText] = useState(DEFAULT_SIM_VALUES.join(', '))
   const [targetText, setTargetText] = useState('45')
+  const [graphNodesText, setGraphNodesText] = useState(DEFAULT_GRAPH_INPUT.nodes)
+  const [graphEdgesText, setGraphEdgesText] = useState(DEFAULT_GRAPH_INPUT.edges)
+  const [graphStartText, setGraphStartText] = useState(DEFAULT_GRAPH_INPUT.startNode)
   const [simulation, setSimulation] = useState<Simulation | null>(null)
   const [step, setStep] = useState(0)
   const [running, setRunning] = useState(false)
@@ -118,9 +123,22 @@ export default function AlgorithmSimulator({
   }
 
   function run() {
+    if (isGraph) {
+      const parsed = parseGraphInput(graphNodesText, graphEdgesText, graphStartText)
+      if (!parsed.ok) {
+        setError(parsed.error)
+        return
+      }
+      setSimulation(createSimulation(algorithm.slug, { kind: 'graph', graph: parsed.graph }))
+      setStep(0)
+      setRunning(false)
+      setError('')
+      return
+    }
+
     const parsed = parseSimulatorInputs()
     if (!parsed) return
-    const result = createSimulation(algorithm.slug, parsed.values, parsed.target)
+    const result = createSimulation(algorithm.slug, { kind: 'array', ...parsed })
     setSimulation(result)
     setStep(0)
     setRunning(false)
@@ -188,16 +206,31 @@ export default function AlgorithmSimulator({
         </div>
         <span className="sim-local-badge">Xử lý tại trình duyệt</span>
       </div>
-      <div className="sim-inputs">
-        <label>Dữ liệu đầu vào<input aria-label="Mảng số" onChange={(event) => setValuesText(event.target.value)} value={valuesText} /></label>
-        {canSearch && <label>Giá trị cần tìm<input aria-label="Giá trị cần tìm" onChange={(event) => setTargetText(event.target.value)} type="number" value={targetText} /></label>}
-        <button className="primary-button" onClick={run}>Tạo mô phỏng</button>
-      </div>
+      {isGraph ? (
+        <div className="sim-inputs graph-inputs">
+          <label>Danh sách đỉnh<input aria-label="Danh sách đỉnh đồ thị" onChange={(event) => setGraphNodesText(event.target.value)} value={graphNodesText} /></label>
+          <label>Danh sách cạnh (vô hướng)<input aria-label="Danh sách cạnh đồ thị" onChange={(event) => setGraphEdgesText(event.target.value)} value={graphEdgesText} /></label>
+          <label>Đỉnh bắt đầu<input aria-label="Đỉnh bắt đầu đồ thị" maxLength={1} onChange={(event) => setGraphStartText(event.target.value)} value={graphStartText} /></label>
+          <button className="primary-button" onClick={run}>Tạo mô phỏng</button>
+          <p className="graph-input-hint">Cạnh nhập theo dạng A-B:4; trọng số có thể bỏ trống (mặc định 1) và chỉ ảnh hưởng đến Dijkstra.</p>
+        </div>
+      ) : (
+        <div className="sim-inputs">
+          <label>Dữ liệu đầu vào<input aria-label="Mảng số" onChange={(event) => setValuesText(event.target.value)} value={valuesText} /></label>
+          {canSearch && <label>Giá trị cần tìm<input aria-label="Giá trị cần tìm" onChange={(event) => setTargetText(event.target.value)} type="number" value={targetText} /></label>}
+          <button className="primary-button" onClick={run}>Tạo mô phỏng</button>
+        </div>
+      )}
       {error && <p className="sim-error" role="alert">{error}</p>}
       {simulation?.kind === 'unsupported' && <p className="sim-error">Chưa có mô phỏng phù hợp cho thuật toán này.</p>}
-      {frame && simulation?.kind !== 'unsupported' && (
+        {frame && simulation && simulation.kind !== 'unsupported' && (
         <>
-          <SimulationStage frame={frame} kind={simulation.kind} speed={speed} />
+        <SimulationStage
+          frame={frame}
+          graph={simulation.kind === 'graph' ? simulation.graph : undefined}
+          kind={simulation.kind}
+          speed={speed}
+        />
           <p className="sim-description" aria-live="polite">
             {frame.message}
             <span className="sim-runtime-inline">

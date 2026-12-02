@@ -5,20 +5,101 @@ export type Frame = {
   message: string
   visited?: number[]
   nodeLabels?: string[]
+  nodeValues?: string[]
 }
 
-export type Simulation = {
-  kind: 'array' | 'graph' | 'unsupported'
-  frames: Frame[]
-  elapsedMs: number
+export type GraphEdge = {
+  from: number
+  to: number
+  weight: number
+}
+
+export type GraphDefinition = {
+  nodes: string[]
+  edges: GraphEdge[]
+  startNode: number
+}
+
+export type Simulation =
+  | {
+    kind: 'array' | 'unsupported'
+    frames: Frame[]
+    elapsedMs: number
+  }
+  | {
+    kind: 'graph'
+    frames: Frame[]
+    elapsedMs: number
+    graph: GraphDefinition
+  }
+
+export type SimulationInput =
+  | { kind: 'array'; values: number[]; target: number }
+  | { kind: 'graph'; graph: GraphDefinition }
+
+export type GraphInputParseResult =
+  | { ok: true; graph: GraphDefinition }
+  | { ok: false; error: string }
+
+export const DEFAULT_GRAPH_INPUT = {
+  nodes: 'A, B, C, D, E, F',
+  edges: 'A-B:4, A-C:2, B-D:5, B-E:10, C-E:3, C-F:7, D-E:2, E-F:1',
+  startNode: 'A',
+}
+
+export function parseGraphInput(nodesText: string, edgesText: string, startText: string): GraphInputParseResult {
+  const nodeNames = nodesText.split(',').map((name) => name.trim().toUpperCase())
+  if (nodeNames.length < 2 || nodeNames.length > 10 || nodeNames.some((name) => !/^[A-Z]$/.test(name))) {
+    return { ok: false, error: 'Nhập từ 2 đến 10 đỉnh, mỗi đỉnh là một chữ cái A-Z và phân tách bằng dấu phẩy.' }
+  }
+  if (new Set(nodeNames).size !== nodeNames.length) {
+    return { ok: false, error: 'Danh sách đỉnh không được có tên trùng nhau.' }
+  }
+
+  const nodeIndexes = new Map(nodeNames.map((name, index) => [name, index]))
+  const edgeTokens = edgesText.split(',').map((edge) => edge.trim())
+  if (!edgeTokens.length || edgeTokens.some((edge) => !edge)) {
+    return { ok: false, error: 'Nhập ít nhất một cạnh theo dạng A-B hoặc A-B:4, phân tách bằng dấu phẩy.' }
+  }
+
+  const edges: GraphEdge[] = []
+  const seenEdges = new Set<string>()
+  for (const token of edgeTokens) {
+    const match = /^([A-Z])-([A-Z])(?::(\d+))?$/i.exec(token)
+    if (!match) {
+      return { ok: false, error: `Cạnh "${token}" không hợp lệ. Dùng dạng A-B hoặc A-B:4.` }
+    }
+
+    const from = nodeIndexes.get(match[1].toUpperCase())
+    const to = nodeIndexes.get(match[2].toUpperCase())
+    if (from === undefined || to === undefined) {
+      return { ok: false, error: `Cạnh "${token}" có đỉnh chưa khai báo trong danh sách đỉnh.` }
+    }
+    if (from === to) {
+      return { ok: false, error: `Cạnh "${token}" không được nối một đỉnh với chính nó.` }
+    }
+
+    const key = `${Math.min(from, to)}-${Math.max(from, to)}`
+    if (seenEdges.has(key)) {
+      return { ok: false, error: `Cạnh "${token}" bị lặp.` }
+    }
+    seenEdges.add(key)
+
+    const weight = match[3] === undefined ? 1 : Number(match[3])
+    if (!Number.isSafeInteger(weight)) {
+      return { ok: false, error: `Trọng số của cạnh "${token}" phải là số nguyên không âm.` }
+    }
+    edges.push({ from, to, weight })
+  }
+
+  const startNode = nodeIndexes.get(startText.trim().toUpperCase())
+  if (startNode === undefined) {
+    return { ok: false, error: 'Đỉnh bắt đầu phải nằm trong danh sách đỉnh.' }
+  }
+  return { ok: true, graph: { nodes: nodeNames, edges, startNode } }
 }
 
 export const DEFAULT_SIM_VALUES = [64, 34, 25, 78, 12, 92, 45, 56, 18, 83]
-
-export const GRAPH_EDGES: Array<[number, number, number]> = [
-  [0, 1, 4], [0, 2, 2], [1, 3, 5], [1, 4, 10],
-  [2, 4, 3], [2, 5, 7], [3, 4, 2], [4, 5, 1],
-]
 
 export const SIMULATABLE_SLUGS = new Set([
   'bubble-sort',
@@ -177,91 +258,91 @@ function arraySimulation(slug: string, input: number[], target: number): Simulat
   return { kind: 'array', frames, elapsedMs: Math.max(0.01, performance.now() - startedAt) }
 }
 
-function graphSimulation(slug: string): Simulation {
+function graphSimulation(slug: string, graph: GraphDefinition): Simulation {
   const startedAt = performance.now()
   if (slug !== 'bfs' && slug !== 'dfs' && slug !== 'dijkstra') {
     return { kind: 'unsupported', frames: [], elapsedMs: 0 }
   }
 
+  const adjacency = Array.from({ length: graph.nodes.length }, () => [] as Array<[number, number]>)
+  graph.edges.forEach(({ from, to, weight }) => {
+    adjacency[from].push([to, weight])
+    adjacency[to].push([from, weight])
+  })
+
   if (slug === 'dijkstra') {
-    const adjacency = Array.from({ length: 6 }, () => [] as Array<[number, number]>)
-    GRAPH_EDGES.forEach(([from, to, w]) => {
-      adjacency[from].push([to, w])
-      adjacency[to].push([from, w])
-    })
-    const dist = Array(6).fill(Infinity)
+    const dist = Array(graph.nodes.length).fill(Infinity)
     const settled = new Set<number>()
-    dist[0] = 0
-    const labels = () =>
-      dist.map((d, idx) => `${String.fromCharCode(65 + idx)} (${Number.isFinite(d) ? d : '∞'})`)
+    dist[graph.startNode] = 0
+    const labels = () => [...graph.nodes]
+    const values = () => dist.map((distance) => Number.isFinite(distance) ? String(distance) : '∞')
     const frames: Frame[] = [{
-      values: [], active: [0], sorted: [], visited: [], nodeLabels: labels(),
-      message: 'Khởi tạo dist[A] = 0, các đỉnh khác = ∞.',
+      values: [], active: [graph.startNode], sorted: [], visited: [], nodeLabels: labels(), nodeValues: values(),
+      message: `Khởi tạo dist[${graph.nodes[graph.startNode]}] = 0, các đỉnh khác = ∞.`,
     }]
-    for (let step = 0; step < 6; step += 1) {
+    for (let step = 0; step < graph.nodes.length; step += 1) {
       let u = -1
-      for (let i = 0; i < 6; i += 1) {
+      for (let i = 0; i < graph.nodes.length; i += 1) {
         if (!settled.has(i) && (u === -1 || dist[i] < dist[u])) u = i
       }
       if (u === -1 || !Number.isFinite(dist[u])) break
       settled.add(u)
       frames.push({
-        values: [], active: [u], sorted: [], visited: [...settled], nodeLabels: labels(),
-        message: `Chọn đỉnh ${String.fromCharCode(65 + u)} với khoảng cách ngắn nhất ${dist[u]}.`,
+        values: [], active: [u], sorted: [], visited: [...settled], nodeLabels: labels(), nodeValues: values(),
+        message: `Chọn đỉnh ${graph.nodes[u]} với khoảng cách ngắn nhất ${dist[u]}.`,
       })
       for (const [v, w] of adjacency[u]) {
         if (!settled.has(v) && dist[u] + w < dist[v]) {
           dist[v] = dist[u] + w
           frames.push({
-            values: [], active: [u, v], sorted: [], visited: [...settled], nodeLabels: labels(),
-            message: `Cập nhật dist[${String.fromCharCode(65 + v)}] = ${dist[v]} qua cạnh ${String.fromCharCode(65 + u)}–${String.fromCharCode(65 + v)} (w=${w}).`,
+            values: [], active: [u, v], sorted: [], visited: [...settled], nodeLabels: labels(), nodeValues: values(),
+            message: `Cập nhật dist[${graph.nodes[v]}] = ${dist[v]} qua cạnh ${graph.nodes[u]}–${graph.nodes[v]} (w=${w}).`,
           })
         }
       }
     }
     frames.push({
-      values: [], active: [], sorted: [], visited: [...settled], nodeLabels: labels(),
-      message: 'Hoàn tất tìm đường đi ngắn nhất từ đỉnh A.',
+      values: [], active: [], sorted: [], visited: [...settled], nodeLabels: labels(), nodeValues: values(),
+      message: `Hoàn tất tìm đường đi ngắn nhất từ đỉnh ${graph.nodes[graph.startNode]}.`,
     })
-    return { kind: 'graph', frames, elapsedMs: Math.max(0.01, performance.now() - startedAt) }
+    return { kind: 'graph', frames, elapsedMs: Math.max(0.01, performance.now() - startedAt), graph }
   }
 
-  const adjacency = Array.from({ length: 6 }, () => [] as number[])
-  GRAPH_EDGES.forEach(([from, to]) => {
-    adjacency[from].push(to)
-    adjacency[to].push(from)
-  })
   const frames: Frame[] = [{
-    values: [], active: [0], sorted: [], visited: [], message: 'Bắt đầu từ đỉnh A.',
+    values: [], active: [graph.startNode], sorted: [], visited: [], nodeLabels: [...graph.nodes],
+    message: `Bắt đầu từ đỉnh ${graph.nodes[graph.startNode]}.`,
   }]
-  const visited = new Set<number>([0])
-  const pending = [0]
+  const visited = new Set<number>([graph.startNode])
+  const pending = [graph.startNode]
   const order: number[] = []
   while (pending.length) {
     const node = slug === 'bfs' ? pending.shift()! : pending.pop()!
     order.push(node)
     frames.push({
-      values: [], active: [node], sorted: [...order], visited: [...visited],
-      message: `Đang thăm đỉnh ${String.fromCharCode(65 + node)}.`,
+      values: [], active: [node], sorted: [...order], visited: [...visited], nodeLabels: [...graph.nodes],
+      message: `Đang thăm đỉnh ${graph.nodes[node]}.`,
     })
     const neighbors = slug === 'dfs' ? [...adjacency[node]].reverse() : adjacency[node]
-    neighbors.forEach((neighbor) => {
+    neighbors.forEach(([neighbor]) => {
       if (!visited.has(neighbor)) {
         visited.add(neighbor)
         pending.push(neighbor)
       }
     })
     frames.push({
-      values: [], active: [], sorted: [...order], visited: [...visited],
+      values: [], active: [], sorted: [...order], visited: [...visited], nodeLabels: [...graph.nodes],
       message: `Đã xếp các đỉnh chưa thăm vào ${slug === 'bfs' ? 'hàng đợi' : 'ngăn xếp'}.`,
     })
   }
-  return { kind: 'graph', frames, elapsedMs: Math.max(0.01, performance.now() - startedAt) }
+  return { kind: 'graph', frames, elapsedMs: Math.max(0.01, performance.now() - startedAt), graph }
 }
 
-export function createSimulation(slug: string, input: number[], target: number): Simulation {
-  if (isGraphSlug(slug)) {
-    return graphSimulation(slug)
+export function createSimulation(slug: string, input: SimulationInput): Simulation {
+  if (input.kind === 'graph' && isGraphSlug(slug)) {
+    return graphSimulation(slug, input.graph)
   }
-  return arraySimulation(slug, input, target)
+  if (input.kind === 'array' && !isGraphSlug(slug)) {
+    return arraySimulation(slug, input.values, input.target)
+  }
+  return { kind: 'unsupported', frames: [], elapsedMs: 0 }
 }
