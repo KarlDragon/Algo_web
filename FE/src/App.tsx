@@ -1,13 +1,14 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import './App.css'
 import AuthForm from './components/AuthForm'
-import LearningWorkspace from './components/LearningWorkspace'
-import NightSkyCanvas from './components/NightSkyCanvas'
 import { useAuth } from './hooks/useAuth'
 import type { AuthMode } from './models/auth'
 import type { UserProfile } from './models/api'
 import { getMe } from './services/contentService'
 import { hasSession } from './services/apiClient'
+
+const LearningWorkspace = lazy(() => import('./components/LearningWorkspace'))
+const NightSkyCanvas = lazy(() => import('./components/NightSkyCanvas'))
 
 function App() {
   const [mode, setMode] = useState<AuthMode>('login')
@@ -116,19 +117,32 @@ function App() {
 
   if (user) {
     return (
-      <LearningWorkspace
-        onLogout={async (error) => handleLogout(error)}
-        onProfileChange={setUser}
-        onThemeChange={() => setTheme((current) => current === 'light' ? 'dark' : 'light')}
-        theme={theme}
-        user={user}
-      />
+      <Suspense
+        fallback={
+          <main className="session-loading" role="status">
+            <span className="loading-spinner" />
+            Đang tải giao diện…
+          </main>
+        }
+      >
+        <LearningWorkspace
+          onLogout={async (error) => handleLogout(error)}
+          onProfileChange={setUser}
+          onThemeChange={() => setTheme((current) => current === 'light' ? 'dark' : 'light')}
+          theme={theme}
+          user={user}
+        />
+      </Suspense>
     )
   }
 
   return (
     <>
-      <NightSkyCanvas />
+      {theme === 'dark' && (
+        <Suspense fallback={null}>
+          <NightSkyCanvas />
+        </Suspense>
+      )}
       {sessionError && <p className="session-error" role="alert">{sessionError}</p>}
       <AuthForm
         isSubmitting={isSubmitting}

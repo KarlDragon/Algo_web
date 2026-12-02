@@ -1633,6 +1633,10 @@ select:focus-visible {
   background: #eef1f7;
 }
 
+:root[data-theme="light"] .auth-tab:not(.is-active) {
+  color: #46536a;
+}
+
 :root[data-theme="light"] .form-field {
   color: #34425a;
 }
