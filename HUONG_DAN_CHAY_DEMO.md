@@ -68,7 +68,7 @@ Sao chép URL `https://....trycloudflare.com` do lệnh in ra. URL này đổi m
 Để tạo link ngắn cho URL mới:
 
 ```powershell
-$longUrl = 'DAN_URL_TRYCLOUDFLARE_VAO_DAY'
+$longUrl = 'https://joy-inches-velvet-using.trycloudflare.com/'
 $result = Invoke-RestMethod -Method Post `
   -Uri 'https://spoo.me/api/v1/shorten' `
   -ContentType 'application/json' `
