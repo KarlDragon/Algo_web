@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import type { AlgorithmDetail as AlgorithmData, Comment, Rating } from '../models/api'
+import type { AlgorithmDetail as AlgorithmData, BenchmarkResponse, Comment, Rating } from '../models/api'
 import {
   addComment,
   getComments,
@@ -9,6 +9,7 @@ import {
 } from '../services/contentService'
 import { ApiError } from '../services/apiClient'
 import AlgorithmSimulator from './AlgorithmSimulator'
+import { formatDuration, languageLabel } from '../utils/formatters'
 
 type Props = {
   algorithm: AlgorithmData
@@ -34,6 +35,19 @@ export default function AlgorithmDetail({ algorithm, isFavorite, onFavorite }: P
   const [ratingBusy, setRatingBusy] = useState(false)
   const [notice, setNotice] = useState('')
   const [tab, setTab] = useState<'overview' | 'code' | 'pseudocode'>('overview')
+  const [selectedLanguage, setSelectedLanguage] = useState<string>(() => {
+    const langs = algorithm.code_samples.map((s) => s.language.toLowerCase())
+    return langs.includes('python') ? 'python' : (langs[0] ?? 'python')
+  })
+  const [benchmark, setBenchmark] = useState<BenchmarkResponse | null>(null)
+  const [copied, setCopied] = useState(false)
+
+  useEffect(() => {
+    const langs = algorithm.code_samples.map((s) => s.language.toLowerCase())
+    setSelectedLanguage(langs.includes('python') ? 'python' : (langs[0] ?? 'python'))
+    setBenchmark(null)
+    setCopied(false)
+  }, [algorithm.id, algorithm.code_samples])
 
   useEffect(() => {
     let active = true
@@ -110,7 +124,18 @@ export default function AlgorithmDetail({ algorithm, isFavorite, onFavorite }: P
 
       {notice && <p className="inline-notice" role="status">{notice}</p>}
 
-      {algorithm.has_simulation && <AlgorithmSimulator algorithm={algorithm} />}
+      {algorithm.has_simulation && (
+        <AlgorithmSimulator
+          algorithm={algorithm}
+          benchmark={benchmark}
+          onBenchmarkChange={setBenchmark}
+          onLanguageChange={(lang) => {
+            setSelectedLanguage(lang)
+            setCopied(false)
+          }}
+          selectedLanguage={selectedLanguage}
+        />
+      )}
 
       <section className="complexity-grid" aria-label="Độ phức tạp">
         <div><small>Thời gian tốt nhất</small><strong>{algorithm.complexity.time_best}</strong></div>
@@ -141,14 +166,73 @@ export default function AlgorithmDetail({ algorithm, isFavorite, onFavorite }: P
           </>
         )}
         {tab === 'pseudocode' && <><h3>Mã giả</h3><pre className="code-block"><code>{algorithm.pseudocode}</code></pre></>}
-        {tab === 'code' && (
-          <>
-            <h3>Mã nguồn tham khảo</h3>
-            {algorithm.code_samples.length ? algorithm.code_samples.map((sample) => (
-              <article className="sample-code" key={sample.id}><div>{sample.language}</div><pre className="code-block"><code>{sample.code}</code></pre></article>
-            )) : <p className="empty-state">Chưa có mã nguồn tham khảo.</p>}
-          </>
-        )}
+        {tab === 'code' && (() => {
+          const activeSample =
+            algorithm.code_samples.find(
+              (sample) => sample.language.toLowerCase() === selectedLanguage,
+            ) ?? algorithm.code_samples[0]
+          const activeBench = benchmark?.results.find(
+            (row) => row.language === (activeSample?.language.toLowerCase() ?? selectedLanguage),
+          )
+          return (
+            <>
+              <div className="code-tab-header">
+                <div>
+                  <h3>Mã nguồn tham khảo</h3>
+                  {activeBench && activeBench.available && (
+                    <p className="code-runtime-pill">
+                      Thời gian chạy ({activeBench.label}): <strong>{formatDuration(activeBench.elapsed_ms)}</strong>
+                      {activeBench.per_run_us !== null && ` · ${activeBench.per_run_us.toFixed(1)} µs/lần`}
+                    </p>
+                  )}
+                </div>
+                {algorithm.code_samples.length > 0 && (
+                  <div className="lang-tabs" role="tablist" aria-label="Chọn ngôn ngữ mã nguồn">
+                    {algorithm.code_samples.map((sample) => {
+                      const lang = sample.language.toLowerCase()
+                      const isActive = activeSample?.id === sample.id
+                      return (
+                        <button
+                          aria-selected={isActive}
+                          className={`lang-tab${isActive ? ' lang-tab-active' : ''}`}
+                          key={sample.id}
+                          onClick={() => {
+                            setSelectedLanguage(lang)
+                            setCopied(false)
+                          }}
+                          role="tab"
+                          type="button"
+                        >
+                          {languageLabel(lang)}
+                        </button>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+              {activeSample ? (
+                <article className="sample-code">
+                  <div className="sample-code-bar">
+                    <span>{languageLabel(activeSample.language)}</span>
+                    <button
+                      className="secondary-button copy-code-button"
+                      onClick={() => {
+                        void navigator.clipboard?.writeText(activeSample.code)
+                        setCopied(true)
+                      }}
+                      type="button"
+                    >
+                      {copied ? 'Đã sao chép' : 'Sao chép mã'}
+                    </button>
+                  </div>
+                  <pre className="code-block"><code>{activeSample.code}</code></pre>
+                </article>
+              ) : (
+                <p className="empty-state">Chưa có mã nguồn tham khảo.</p>
+              )}
+            </>
+          )
+        })()}
       </section>
 
       <section className="interaction-grid">

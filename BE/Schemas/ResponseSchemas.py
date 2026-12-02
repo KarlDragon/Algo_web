@@ -236,3 +236,22 @@ class CompareItem(AlgorithmSummary):
 
 class CompareResponse(BaseModel):
     algorithms: list[CompareItem]
+
+
+class LanguageBenchmarkResult(BaseModel):
+    language: str
+    label: str
+    available: bool
+    elapsed_ms: float | None
+    per_run_us: float | None
+    speedup_vs_selected: float | None
+    output_preview: str | None
+    note: str | None = None
+
+
+class BenchmarkResponse(BaseModel):
+    algorithm_slug: str
+    input_size: int
+    iterations: int
+    selected_language: str
+    results: list[LanguageBenchmarkResult]

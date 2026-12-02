@@ -174,3 +174,13 @@ class RatingInput(StrictInput):
 class ProgressInput(StrictInput):
     status: Literal['NOT_STARTED','IN_PROGRESS','COMPLETED']
     progress_percent: int = Field(ge=0, le=100)
+
+
+class BenchmarkInput(StrictInput):
+    language: str | None = Field(default=None, max_length=30)
+    compare_all: bool = True
+    values: list[int] | None = Field(default=None, min_length=2, max_length=2000)
+    target: int | None = None
+    size: int = Field(default=500, ge=2, le=2000)
+    order: Literal['random', 'reversed', 'sorted'] = 'random'
+    iterations: int = Field(default=20, ge=1, le=2000)

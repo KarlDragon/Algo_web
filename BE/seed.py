@@ -10,9 +10,10 @@ from dotenv import load_dotenv
 from sqlalchemy import select
 from database import SessionLocal
 from Models.Users import User
-from Models.Algorithms import Category, Algorithm, HomeBanner
+from Models.Algorithms import Category, Algorithm, CodeSample, HomeBanner
 from Schemas.ContentSchemas import AlgorithmInput,CodeSampleInput,CategoryInput,ExampleInput,DiagramInput,VisualizationInput
 from Services.AlgorithmService import AlgorithmService
+from Services.CodeSamplesCatalog import CODE_SAMPLES_BY_SLUG
 from Services.Register import RegisterService
 from Services.ContentHelpers import slugify
 
@@ -156,13 +157,26 @@ def seed():
                 svc.create_category(CategoryInput(name=name,slug=slug,description='Kiến thức '+name.lower()+' bằng tiếng Việt'))
         categories={c.slug:c.id for c in db.scalars(select(Category))}
         created=0
+        updated_samples=0
         for slug,name,short,summary,level,best,avg,worst,space,pseudo,code,cat in SEED_ALGOS:
-            if db.scalar(select(Algorithm).where(Algorithm.slug==slug)):
+            catalog_samples=CODE_SAMPLES_BY_SLUG.get(slug,{'python':code})
+            existing_alg=db.scalar(select(Algorithm).where(Algorithm.slug==slug))
+            if existing_alg is not None:
+                existing_langs={s.language.lower() for s in existing_alg.code_samples}
+                added_for_alg=False
+                for lang,src in catalog_samples.items():
+                    if lang not in existing_langs:
+                        existing_alg.code_samples.append(CodeSample(language=lang,code=src))
+                        updated_samples+=1
+                        added_for_alg=True
+                if added_for_alg:
+                    db.commit()
                 continue
+            sample_inputs=[CodeSampleInput(language=lang,code=src) for lang,src in catalog_samples.items()]
             svc.save_algorithm(AlgorithmInput(
                 slug=slug,name=name,summary=summary,difficulty=level,category_id=categories[cat],
                 theory=f'{short}. {summary} Hãy quan sát mô phỏng để theo dõi các bước thực hiện.',
-                pseudocode=pseudo,code_samples=[CodeSampleInput(language='python',code=code)],
+                pseudocode=pseudo,code_samples=sample_inputs,
                 complexity={'time_best':best,'time_average':avg,'time_worst':worst,'space':space},
                 tags=[short,cat],has_simulation=True,
                 examples=[ExampleInput(title='Ví dụ minh họa',input_data='[5, 1, 4, 2, 8]',
@@ -193,6 +207,6 @@ def seed():
             elif existing.role!='ADMIN' or existing.username!=username or existing.email!=email:
                 raise ValueError('Tên đăng nhập/email trùng người dùng khác; không tự nâng quyền')
             else:print('ADMIN đã tồn tại; không thay đổi mật khẩu.')
-        print(f'Hoàn tất seed: {created} thuật toán mới. Không xóa dữ liệu cũ.')
+        print(f'Hoàn tất seed: {created} thuật toán mới, {updated_samples} mã nguồn mới. Không xóa dữ liệu cũ.')
 
 if __name__=='__main__':seed()

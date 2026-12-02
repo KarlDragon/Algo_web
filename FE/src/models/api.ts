@@ -132,3 +132,32 @@ export type AuthTokens = {
   expires_in: number
   token_type: string
 }
+
+export type BenchmarkRequest = {
+  language?: string
+  compare_all?: boolean
+  values?: number[]
+  target?: number
+  size?: number
+  order?: 'random' | 'reversed' | 'sorted'
+  iterations?: number
+}
+
+export type LanguageBenchmarkResult = {
+  language: string
+  label: string
+  available: boolean
+  elapsed_ms: number | null
+  per_run_us: number | null
+  speedup_vs_selected: number | null
+  output_preview: string | null
+  note: string | null
+}
+
+export type BenchmarkResponse = {
+  algorithm_slug: string
+  input_size: number
+  iterations: number
+  selected_language: string
+  results: LanguageBenchmarkResult[]
+}

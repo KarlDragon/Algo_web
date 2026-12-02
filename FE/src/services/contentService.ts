@@ -1,6 +1,8 @@
 import type {
   AlgorithmDetail,
   AlgorithmSummary,
+  BenchmarkRequest,
+  BenchmarkResponse,
   Category,
   Comment,
   CompareItem,
@@ -128,4 +130,10 @@ export const updateProfile = (full_name: string) =>
   apiRequest<UserProfile>('/users/me', {
     method: 'PATCH',
     body: JSON.stringify({ full_name }),
+  })
+
+export const benchmarkAlgorithm = (slug: string, payload: BenchmarkRequest) =>
+  apiRequest<BenchmarkResponse>(`/algorithms/${encodeURIComponent(slug)}/benchmark`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
   })

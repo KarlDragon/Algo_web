@@ -1,13 +1,16 @@
 from typing import Literal
-from fastapi import APIRouter,Depends,Query,Response
+from fastapi import APIRouter,Depends,HTTPException,Query,Response
 from sqlalchemy.orm import Session
 from database import get_db
 from Models.Users import User
-from Schemas.ContentSchemas import AlgorithmInput,CategoryInput,BannerInput,ProgressInput
+from Schemas.ContentSchemas import AlgorithmInput,CategoryInput,BannerInput,ProgressInput,BenchmarkInput
 from Services.AuthDependencies import get_current_user,require_admin
+from Services.AuthError import AuthError
 from Services.AlgorithmService import AlgorithmService
+from Services.BenchmarkService import BenchmarkService
 from Services.InteractionService import InteractionService
-from Schemas.ResponseSchemas import (AlgorithmPage, AlgorithmSummary, AlgorithmDetail, CategoryResponse, BannerResponse, HomeResponse, ProgressResponse, MessageResponse, CompareResponse)
+from Services.RateLimiter import auth_rate_limiter
+from Schemas.ResponseSchemas import (AlgorithmPage, AlgorithmSummary, AlgorithmDetail, CategoryResponse, BannerResponse, HomeResponse, ProgressResponse, MessageResponse, CompareResponse, BenchmarkResponse)
 
 router=APIRouter(tags=['Thuật toán và danh mục'])
 
@@ -47,6 +50,17 @@ def create_algorithm(data:AlgorithmInput,admin:User=Depends(require_admin),db:Se
 @router.get('/algorithms/{slug_or_id}',response_model=AlgorithmDetail)
 def get_algorithm(slug_or_id:str,user:User=Depends(get_current_user),db:Session=Depends(get_db)):
     return AlgorithmService(db).get_algorithm(slug_or_id)
+
+@router.post('/algorithms/{slug_or_id}/benchmark',response_model=BenchmarkResponse)
+def benchmark_algorithm(slug_or_id:str,data:BenchmarkInput,user:User=Depends(get_current_user),db:Session=Depends(get_db)):
+    try:
+        auth_rate_limiter.check(f'benchmark:{user.id}',30,60)
+    except AuthError as exc:
+        raise HTTPException(429,str(exc)) from exc
+    alg=AlgorithmService(db).require_algorithm(slug_or_id)
+    if not alg.has_simulation:
+        raise HTTPException(400,'Thuật toán này chưa bật mô phỏng để đo thời gian chạy')
+    return BenchmarkService().run(alg.slug,data)
 
 @router.post('/algorithms/{algorithm_id}/view',response_model=ProgressResponse)
 def view_algorithm(algorithm_id:int,user:User=Depends(get_current_user),db:Session=Depends(get_db)):
