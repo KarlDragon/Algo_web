@@ -3,276 +3,16 @@ import type { AlgorithmDetail, BenchmarkResponse, LanguageBenchmarkResult } from
 import { ApiError } from '../services/apiClient'
 import { benchmarkAlgorithm } from '../services/contentService'
 import { formatDuration, languageLabel } from '../utils/formatters'
-
-type Frame = {
-  values: number[]
-  active: number[]
-  sorted: number[]
-  message: string
-  visited?: number[]
-  nodeLabels?: string[]
-}
-
-type Simulation = {
-  kind: 'array' | 'graph' | 'unsupported'
-  frames: Frame[]
-  elapsedMs: number
-}
-
-const initialValues = [64, 34, 25, 78, 12, 92, 45, 56, 18, 83]
-const graphEdges: Array<[number, number, number]> = [
-  [0, 1, 4], [0, 2, 2], [1, 3, 5], [1, 4, 10],
-  [2, 4, 3], [2, 5, 7], [3, 4, 2], [4, 5, 1],
-]
-
-function arraySimulation(slug: string, input: number[], target: number): Simulation {
-  const startedAt = performance.now()
-  const values = [...input]
-  const frames: Frame[] = [{ values: [...values], active: [], sorted: [], message: 'Dữ liệu ban đầu.' }]
-  const sorted: number[] = []
-  const record = (active: number[], message: string) => {
-    frames.push({ values: [...values], active, sorted: [...sorted], message })
-  }
-
-  if (slug === 'bubble-sort') {
-    for (let end = values.length - 1; end > 0; end -= 1) {
-      let swapped = false
-      for (let index = 0; index < end; index += 1) {
-        record([index, index + 1], `So sánh ${values[index]} và ${values[index + 1]}.`)
-        if (values[index] > values[index + 1]) {
-          ;[values[index], values[index + 1]] = [values[index + 1], values[index]]
-          swapped = true
-          record([index, index + 1], 'Hoán đổi hai phần tử chưa đúng thứ tự.')
-        }
-      }
-      sorted.unshift(end)
-      if (!swapped) break
-    }
-    sorted.splice(0, sorted.length, ...values.map((_, index) => index))
-    record([], 'Sắp xếp hoàn tất.')
-  } else if (slug === 'selection-sort') {
-    for (let start = 0; start < values.length - 1; start += 1) {
-      let minimum = start
-      for (let index = start + 1; index < values.length; index += 1) {
-        record([minimum, index], `Tìm phần tử nhỏ nhất từ vị trí ${start}.`)
-        if (values[index] < values[minimum]) minimum = index
-      }
-      ;[values[start], values[minimum]] = [values[minimum], values[start]]
-      sorted.push(start)
-      record([start, minimum], `Đưa ${values[start]} về vị trí ${start}.`)
-    }
-    sorted.splice(0, sorted.length, ...values.map((_, index) => index))
-    record([], 'Sắp xếp hoàn tất.')
-  } else if (slug === 'insertion-sort') {
-    for (let index = 1; index < values.length; index += 1) {
-      let current = index
-      while (current > 0 && values[current - 1] > values[current]) {
-        record([current - 1, current], 'So sánh phần tử hiện tại với phần đã sắp xếp.')
-        ;[values[current - 1], values[current]] = [values[current], values[current - 1]]
-        current -= 1
-        record([current], 'Chèn phần tử vào đúng vị trí.')
-      }
-      sorted.splice(0, sorted.length, ...Array.from({ length: index + 1 }, (_, item) => item))
-    }
-    sorted.splice(0, sorted.length, ...values.map((_, index) => index))
-    record([], 'Sắp xếp hoàn tất.')
-  } else if (slug === 'merge-sort') {
-    const mergeSort = (left: number, right: number) => {
-      if (right - left < 2) return
-      const middle = Math.floor((left + right) / 2)
-      mergeSort(left, middle)
-      mergeSort(middle, right)
-      const merged: number[] = []
-      let a = left
-      let b = middle
-      while (a < middle && b < right) {
-        record([a, b], 'So sánh đầu hai nửa để trộn.')
-        if (values[a] <= values[b]) merged.push(values[a++])
-        else merged.push(values[b++])
-      }
-      merged.push(...values.slice(a, middle), ...values.slice(b, right))
-      merged.forEach((value, offset) => { values[left + offset] = value })
-      record(Array.from({ length: right - left }, (_, offset) => left + offset), 'Gộp hai nửa đã sắp xếp.')
-    }
-    mergeSort(0, values.length)
-    sorted.splice(0, sorted.length, ...values.map((_, index) => index))
-    record([], 'Sắp xếp hoàn tất.')
-  } else if (slug === 'quick-sort') {
-    const quickSort = (left: number, right: number) => {
-      if (left >= right) return
-      const pivot = values[right]
-      let wall = left
-      for (let index = left; index < right; index += 1) {
-        record([index, right], `So sánh ${values[index]} với pivot ${pivot}.`)
-        if (values[index] <= pivot) {
-          ;[values[wall], values[index]] = [values[index], values[wall]]
-          wall += 1
-        }
-      }
-      ;[values[wall], values[right]] = [values[right], values[wall]]
-      sorted.push(wall)
-      record([wall], 'Đặt pivot vào vị trí chính xác.')
-      quickSort(left, wall - 1)
-      quickSort(wall + 1, right)
-    }
-    quickSort(0, values.length - 1)
-    sorted.splice(0, sorted.length, ...values.map((_, index) => index))
-    record([], 'Sắp xếp hoàn tất.')
-  } else if (slug === 'linear-search') {
-    let found = false
-    for (let index = 0; index < values.length; index += 1) {
-      record([index], `Kiểm tra giá trị ${values[index]}.`)
-      if (values[index] === target) {
-        sorted.push(index)
-        record([index], `Tìm thấy ${target} ở vị trí ${index}.`)
-        found = true
-        break
-      }
-    }
-    if (!found) record([], `Không tìm thấy ${target} trong mảng.`)
-  } else if (slug === 'binary-search') {
-    values.sort((a, b) => a - b)
-    let left = 0
-    let right = values.length - 1
-    let found = false
-    while (left <= right) {
-      const middle = Math.floor((left + right) / 2)
-      record([middle], `So sánh ${target} với phần tử giữa ${values[middle]}.`)
-      if (values[middle] === target) {
-        sorted.push(middle)
-        record([middle], `Tìm thấy ${target} ở vị trí ${middle}.`)
-        found = true
-        break
-      }
-      if (values[middle] < target) left = middle + 1
-      else right = middle - 1
-    }
-    if (!found) record([], `Không tìm thấy ${target} trong mảng.`)
-  } else {
-    return { kind: 'unsupported', frames: [], elapsedMs: 0 }
-  }
-  return { kind: 'array', frames, elapsedMs: Math.max(0.01, performance.now() - startedAt) }
-}
-
-function graphSimulation(slug: string): Simulation {
-  const startedAt = performance.now()
-  if (slug !== 'bfs' && slug !== 'dfs' && slug !== 'dijkstra') {
-    return { kind: 'unsupported', frames: [], elapsedMs: 0 }
-  }
-
-  if (slug === 'dijkstra') {
-    const adjacency = Array.from({ length: 6 }, () => [] as Array<[number, number]>)
-    graphEdges.forEach(([from, to, w]) => {
-      adjacency[from].push([to, w])
-      adjacency[to].push([from, w])
-    })
-    const dist = Array(6).fill(Infinity)
-    const settled = new Set<number>()
-    dist[0] = 0
-    const labels = () =>
-      dist.map((d, idx) => `${String.fromCharCode(65 + idx)} (${Number.isFinite(d) ? d : '∞'})`)
-    const frames: Frame[] = [{
-      values: [], active: [0], sorted: [], visited: [], nodeLabels: labels(),
-      message: 'Khởi tạo dist[A] = 0, các đỉnh khác = ∞.',
-    }]
-    for (let step = 0; step < 6; step += 1) {
-      let u = -1
-      for (let i = 0; i < 6; i += 1) {
-        if (!settled.has(i) && (u === -1 || dist[i] < dist[u])) u = i
-      }
-      if (u === -1 || !Number.isFinite(dist[u])) break
-      settled.add(u)
-      frames.push({
-        values: [], active: [u], sorted: [], visited: [...settled], nodeLabels: labels(),
-        message: `Chọn đỉnh ${String.fromCharCode(65 + u)} với khoảng cách ngắn nhất ${dist[u]}.`,
-      })
-      for (const [v, w] of adjacency[u]) {
-        if (!settled.has(v) && dist[u] + w < dist[v]) {
-          dist[v] = dist[u] + w
-          frames.push({
-            values: [], active: [u, v], sorted: [], visited: [...settled], nodeLabels: labels(),
-            message: `Cập nhật dist[${String.fromCharCode(65 + v)}] = ${dist[v]} qua cạnh ${String.fromCharCode(65 + u)}–${String.fromCharCode(65 + v)} (w=${w}).`,
-          })
-        }
-      }
-    }
-    frames.push({
-      values: [], active: [], sorted: [], visited: [...settled], nodeLabels: labels(),
-      message: 'Hoàn tất tìm đường đi ngắn nhất từ đỉnh A.',
-    })
-    return { kind: 'graph', frames, elapsedMs: Math.max(0.01, performance.now() - startedAt) }
-  }
-
-  const adjacency = Array.from({ length: 6 }, () => [] as number[])
-  graphEdges.forEach(([from, to]) => {
-    adjacency[from].push(to)
-    adjacency[to].push(from)
-  })
-  const frames: Frame[] = [{
-    values: [], active: [0], sorted: [], visited: [], message: 'Bắt đầu từ đỉnh A.',
-  }]
-  const visited = new Set<number>([0])
-  const pending = [0]
-  const order: number[] = []
-  while (pending.length) {
-    const node = slug === 'bfs' ? pending.shift()! : pending.pop()!
-    order.push(node)
-    frames.push({
-      values: [], active: [node], sorted: [...order], visited: [...visited],
-      message: `Đang thăm đỉnh ${String.fromCharCode(65 + node)}.`,
-    })
-    const neighbors = slug === 'dfs' ? [...adjacency[node]].reverse() : adjacency[node]
-    neighbors.forEach((neighbor) => {
-      if (!visited.has(neighbor)) {
-        visited.add(neighbor)
-        pending.push(neighbor)
-      }
-    })
-    frames.push({
-      values: [], active: [], sorted: [...order], visited: [...visited],
-      message: `Đã xếp các đỉnh chưa thăm vào ${slug === 'bfs' ? 'hàng đợi' : 'ngăn xếp'}.`,
-    })
-  }
-  return { kind: 'graph', frames, elapsedMs: Math.max(0.01, performance.now() - startedAt) }
-}
-
-function createSimulation(algorithm: AlgorithmDetail, input: number[], target: number): Simulation {
-  if (algorithm.slug === 'bfs' || algorithm.slug === 'dfs' || algorithm.slug === 'dijkstra') {
-    return graphSimulation(algorithm.slug)
-  }
-  return arraySimulation(algorithm.slug, input, target)
-}
-
-function Bars({ frame }: { frame: Frame }) {
-  const max = Math.max(...frame.values, 1)
-  return (
-    <div className="sim-bars" aria-label={`Mảng: ${frame.values.join(', ')}`}>
-      {frame.values.map((value, index) => (
-        <div className="sim-bar-column" key={`${index}-${value}`}>
-          <span className="sim-value">{value}</span>
-          <div
-            className={`sim-bar${frame.sorted.includes(index) ? ' sim-bar-sorted' : frame.active.includes(index) ? ' sim-bar-active' : ''}`}
-            style={{ height: `${Math.max(8, value / max * 82)}%` }}
-          />
-          <small>{index}</small>
-        </div>
-      ))}
-    </div>
-  )
-}
-
-function Graph({ frame }: { frame: Frame }) {
-  return (
-    <div className="sim-graph">
-      {graphEdges.map(([from, to]) => <span className="graph-edge" key={`${from}-${to}`} />)}
-      {Array.from({ length: 6 }, (_, index) => (
-        <span className={`graph-node${frame.active.includes(index) ? ' graph-node-active' : frame.visited?.includes(index) ? ' graph-node-visited' : ''}`} key={index}>
-          {frame.nodeLabels?.[index] ?? String.fromCharCode(65 + index)}
-        </span>
-      ))}
-    </div>
-  )
-}
+import {
+  createSimulation,
+  DEFAULT_SIM_VALUES,
+  isGraphSlug,
+  isSearchSlug,
+  SIMULATABLE_SLUGS,
+  stepIntervalMs,
+  type Simulation,
+} from '../utils/simulationEngine'
+import { SimulationStage, SpeedControl } from './SimulationVisuals'
 
 function barWidthPercent(row: LanguageBenchmarkResult, maxMs: number): number {
   if (!row.available || row.elapsed_ms === null || maxMs <= 0) return 0
@@ -321,11 +61,12 @@ export default function AlgorithmSimulator({
   benchmark,
   onBenchmarkChange,
 }: Props) {
-  const [valuesText, setValuesText] = useState(initialValues.join(', '))
+  const [valuesText, setValuesText] = useState(DEFAULT_SIM_VALUES.join(', '))
   const [targetText, setTargetText] = useState('45')
   const [simulation, setSimulation] = useState<Simulation | null>(null)
   const [step, setStep] = useState(0)
   const [running, setRunning] = useState(false)
+  const [speed, setSpeed] = useState<number>(1)
   const [error, setError] = useState('')
   const [inputMode, setInputMode] = useState<'current' | 'preset'>('preset')
   const [presetSize, setPresetSize] = useState<number>(500)
@@ -334,15 +75,8 @@ export default function AlgorithmSimulator({
   const [benchError, setBenchError] = useState('')
 
   const frame = simulation?.frames[step]
-  const isGraph = algorithm.slug === 'bfs' || algorithm.slug === 'dfs' || algorithm.slug === 'dijkstra'
-  const canSearch = algorithm.slug.includes('search')
-  const allowedSlugs = useMemo(
-    () => new Set([
-      'bubble-sort', 'selection-sort', 'insertion-sort', 'merge-sort',
-      'quick-sort', 'linear-search', 'binary-search', 'bfs', 'dfs', 'dijkstra',
-    ]),
-    [],
-  )
+  const isGraph = isGraphSlug(algorithm.slug)
+  const canSearch = isSearchSlug(algorithm.slug)
   const availableLanguages = useMemo(() => {
     const fromSamples = algorithm.code_samples.map((s) => s.language.toLowerCase())
     return fromSamples.length ? fromSamples : ['python', 'javascript', 'cpp', 'c']
@@ -365,9 +99,9 @@ export default function AlgorithmSimulator({
         }
         return current + 1
       })
-    }, 500)
+    }, stepIntervalMs(speed))
     return () => window.clearInterval(timer)
-  }, [running, simulation])
+  }, [running, simulation, speed])
 
   function parseSimulatorInputs(): { values: number[]; target: number } | null {
     const parsed = valuesText.split(',').map((item) => Number(item.trim()))
@@ -386,7 +120,7 @@ export default function AlgorithmSimulator({
   function run() {
     const parsed = parseSimulatorInputs()
     if (!parsed) return
-    const result = createSimulation(algorithm, parsed.values, parsed.target)
+    const result = createSimulation(algorithm.slug, parsed.values, parsed.target)
     setSimulation(result)
     setStep(0)
     setRunning(false)
@@ -432,7 +166,7 @@ export default function AlgorithmSimulator({
     }
   }
 
-  if (!allowedSlugs.has(algorithm.slug)) {
+  if (!SIMULATABLE_SLUGS.has(algorithm.slug)) {
     return (
       <section className="simulator-panel">
         <div className="section-heading"><div><h3>Mô phỏng từng bước</h3><p>Mô phỏng được đánh dấu cho nội dung này nhưng chưa có bộ trực quan hóa tương ứng ở giao diện.</p></div></div>
@@ -450,7 +184,7 @@ export default function AlgorithmSimulator({
       <div className="section-heading">
         <div>
           <h3>Mô phỏng tương tác</h3>
-          <p>Điều khiển từng bước và đo thời gian thực thi thực tế giữa các ngôn ngữ.</p>
+          <p>Điều khiển từng bước, tùy chỉnh tốc độ và đo thời gian thực thi thực tế giữa các ngôn ngữ.</p>
         </div>
         <span className="sim-local-badge">Xử lý tại trình duyệt</span>
       </div>
@@ -463,21 +197,24 @@ export default function AlgorithmSimulator({
       {simulation?.kind === 'unsupported' && <p className="sim-error">Chưa có mô phỏng phù hợp cho thuật toán này.</p>}
       {frame && simulation?.kind !== 'unsupported' && (
         <>
-          <div className="sim-stage">
-            {simulation?.kind === 'graph' ? <Graph frame={frame} /> : <Bars frame={frame} />}
-          </div>
+          <SimulationStage frame={frame} kind={simulation.kind} speed={speed} />
           <p className="sim-description" aria-live="polite">
             {frame.message}
             <span className="sim-runtime-inline">
               {' '}· Dựng {simulation.frames.length} bước trên trình duyệt (JS): {formatDuration(simulation.elapsedMs)}
             </span>
           </p>
-          <div className="sim-controls">
-            <button disabled={step === 0} onClick={() => { setRunning(false); setStep(0) }}>⏮</button>
-            <button disabled={step === 0} onClick={() => { setRunning(false); setStep((current) => Math.max(0, current - 1)) }}>←</button>
-            <button className="primary-button" onClick={() => setRunning((value) => !value)}>{running ? 'Tạm dừng' : step >= (simulation?.frames.length ?? 1) - 1 ? 'Phát lại' : 'Tiếp tục'}</button>
-            <button disabled={step >= (simulation?.frames.length ?? 1) - 1} onClick={() => { setRunning(false); setStep((current) => Math.min((simulation?.frames.length ?? 1) - 1, current + 1)) }}>→</button>
-            <span>Bước {step + 1} / {simulation?.frames.length ?? 0}</span>
+          <div className="sim-controls-wrap">
+            <div className="sim-controls">
+              <button disabled={step === 0} onClick={() => { setRunning(false); setStep(0) }}>⏮</button>
+              <button disabled={step === 0} onClick={() => { setRunning(false); setStep((current) => Math.max(0, current - 1)) }}>←</button>
+              <button className="primary-button" onClick={() => setRunning((value) => !value)}>
+                {running ? 'Tạm dừng' : step >= (simulation?.frames.length ?? 1) - 1 ? 'Phát lại' : 'Tiếp tục'}
+              </button>
+              <button disabled={step >= (simulation?.frames.length ?? 1) - 1} onClick={() => { setRunning(false); setStep((current) => Math.min((simulation?.frames.length ?? 1) - 1, current + 1)) }}>→</button>
+              <span>Bước {step + 1} / {simulation?.frames.length ?? 0}</span>
+            </div>
+            <SpeedControl onChange={setSpeed} speed={speed} />
           </div>
         </>
       )}
