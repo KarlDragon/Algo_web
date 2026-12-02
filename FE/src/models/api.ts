@@ -113,6 +113,14 @@ export type LearningProgress = {
   completed_at: string | null
 }
 
+export type QuizAttempt = {
+  id: number
+  algorithm_id: number
+  score: number
+  total_questions: number
+  created_at: string
+}
+
 export type HistoryItem = {
   algorithm: AlgorithmSummary
   status: LearningProgress['status']

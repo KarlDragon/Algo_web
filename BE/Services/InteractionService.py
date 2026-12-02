@@ -4,7 +4,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from Models.Algorithms import Algorithm
-from Models.Interaction import Comment,Rating,Favorite,LearningProgress
+from Models.Interaction import Comment,Rating,Favorite,LearningProgress,QuizAttempt
 from Models.Users import User
 from Repositories.InteractionRepository import InteractionRepository
 from Services.AlgorithmService import AlgorithmService
@@ -156,4 +156,36 @@ class InteractionService:
                 for progress,algorithm in rows
             ],
             'meta':{'page':page,'page_size':page_size,'total':total},
+        }
+
+    def save_quiz_attempt(self,algorithm_id,user_id,data):
+        self._algorithm(algorithm_id)
+        if data.score > data.total_questions:
+            raise HTTPException(400,'Số câu đúng không được vượt quá tổng số câu hỏi')
+        attempt=QuizAttempt(
+            user_id=user_id,
+            algorithm_id=algorithm_id,
+            score=data.score,
+            total_questions=data.total_questions,
+        )
+        self.db.add(attempt)
+        self.db.commit()
+        self.db.refresh(attempt)
+        return self._quiz_attempt_out(attempt)
+
+    def quiz_attempts(self,algorithm_id,user_id,limit):
+        self._algorithm(algorithm_id)
+        return [
+            self._quiz_attempt_out(attempt)
+            for attempt in self.repo.quiz_attempts(user_id,algorithm_id,limit)
+        ]
+
+    @staticmethod
+    def _quiz_attempt_out(attempt):
+        return {
+            'id':attempt.id,
+            'algorithm_id':attempt.algorithm_id,
+            'score':attempt.score,
+            'total_questions':attempt.total_questions,
+            'created_at':attempt.created_at,
         }

@@ -18,7 +18,7 @@ from Models.Base import Base
 from Models.Users import User
 from Models.AuthToken import RefreshToken,PasswordResetToken
 from Models.Algorithms import Category,Algorithm,CodeSample,Tag,AlgorithmTag,AlgorithmExample,AlgorithmDiagram,VisualizationConfig,HomeBanner
-from Models.Interaction import Comment,Rating,Favorite,LearningProgress
+from Models.Interaction import Comment,Rating,Favorite,LearningProgress,QuizAttempt
 from database import engine
 from Services.AuthError import AuthError
 

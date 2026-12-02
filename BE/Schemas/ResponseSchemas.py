@@ -216,6 +216,14 @@ class ProgressResponse(BaseModel):
     completed_at: datetime | None
 
 
+class QuizAttemptResponse(BaseModel):
+    id: int
+    algorithm_id: int
+    score: int
+    total_questions: int
+    created_at: datetime
+
+
 class HistoryItem(BaseModel):
     algorithm: AlgorithmSummary
     status: Literal['NOT_STARTED', 'IN_PROGRESS', 'COMPLETED']

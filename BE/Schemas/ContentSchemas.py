@@ -176,6 +176,11 @@ class ProgressInput(StrictInput):
     progress_percent: int = Field(ge=0, le=100)
 
 
+class QuizAttemptInput(StrictInput):
+    score: int = Field(ge=0, le=20)
+    total_questions: int = Field(ge=1, le=20)
+
+
 class BenchmarkInput(StrictInput):
     language: str | None = Field(default=None, max_length=30)
     compare_all: bool = True

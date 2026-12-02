@@ -222,3 +222,44 @@ def test_reserved_category_slugs_are_rejected_on_create_and_update():
             'name': 'Danh mục đổi tên', 'slug': f'custom-renamed-{uuid4().hex[:8]}',
         })
         assert ok.status_code == 200, ok.text
+
+
+def test_quiz_attempts_are_saved_per_learner_and_validate_scores():
+    with TestClient(app) as client:
+        admin_headers, admin_id, admin_username = new_user(client, 'quizadmin')
+        admin = promote_to_admin(client, admin_headers, admin_id, admin_username)
+        category_id = new_category(client, admin, f'quiz-{uuid4().hex[:10]}')
+        algorithm = new_algorithm(client, admin, category_id, f'quiz-a-{uuid4().hex[:10]}')
+        learner, _, _ = new_user(client, 'quizlearner')
+        other_learner, _, _ = new_user(client, 'quizother')
+        path = f"/algorithms/{algorithm['id']}/quiz-attempts"
+
+        assert client.get(path).status_code == 401
+        assert client.post(path, json={'score': 4, 'total_questions': 5}).status_code == 401
+
+        saved = client.post(
+            path,
+            headers=learner,
+            json={'score': 4, 'total_questions': 5},
+        )
+        assert saved.status_code == 201, saved.text
+        attempt = saved.json()
+        assert attempt['algorithm_id'] == algorithm['id']
+        assert attempt['score'] == 4
+        assert attempt['total_questions'] == 5
+        assert attempt['created_at']
+
+        history = client.get(path, headers=learner)
+        assert history.status_code == 200, history.text
+        assert [row['id'] for row in history.json()] == [attempt['id']]
+        assert client.get(path, headers=other_learner).json() == []
+        assert client.post(
+            path,
+            headers=learner,
+            json={'score': 6, 'total_questions': 5},
+        ).status_code == 400
+        assert client.post(
+            path,
+            headers=learner,
+            json={'score': 0, 'total_questions': 0},
+        ).status_code == 400

@@ -10,6 +10,7 @@ import type {
   HomeData,
   LearningProgress,
   Page,
+  QuizAttempt,
   Rating,
   UserProfile,
 } from '../models/api'
@@ -101,6 +102,15 @@ export const updateProgress = (
     method: 'PUT',
     body: JSON.stringify({ status, progress_percent }),
   })
+
+  export const getQuizAttempts = (algorithmId: number) =>
+    apiRequest<QuizAttempt[]>(`/algorithms/${algorithmId}/quiz-attempts?limit=5`)
+
+  export const saveQuizAttempt = (algorithmId: number, score: number, totalQuestions: number) =>
+    apiRequest<QuizAttempt>(`/algorithms/${algorithmId}/quiz-attempts`, {
+      method: 'POST',
+      body: JSON.stringify({ score, total_questions: totalQuestions }),
+    })
 
 export const saveFavorite = (id: number) =>
   apiRequest<{ message: string }>(`/algorithms/${id}/favorite`, { method: 'POST' })

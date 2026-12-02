@@ -1,7 +1,7 @@
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 from Models.Algorithms import Algorithm
-from Models.Interaction import Comment, Rating, Favorite, LearningProgress
+from Models.Interaction import Comment, Rating, Favorite, LearningProgress, QuizAttempt
 
 
 class InteractionRepository:
@@ -68,3 +68,10 @@ class InteractionRepository:
                 .offset((page-1)*page_size).limit(page_size)
         ).all()
         return rows,total
+
+    def quiz_attempts(self,user_id,algorithm_id,limit):
+        stmt=(select(QuizAttempt)
+              .where(QuizAttempt.user_id==user_id,QuizAttempt.algorithm_id==algorithm_id)
+              .order_by(QuizAttempt.created_at.desc(),QuizAttempt.id.desc())
+              .limit(limit))
+        return self.db.scalars(stmt).all()
