@@ -2569,6 +2569,26 @@ select:focus-visible {
   font-size: 0.67rem;
 }
 
+:root[data-theme="light"] .benchmark-row {
+  border-color: var(--line);
+  background: var(--surface);
+}
+
+:root[data-theme="light"] .benchmark-row:hover {
+  border-color: #b8a4e5;
+  background: #fbfaff;
+}
+
+:root[data-theme="light"] .benchmark-row-selected,
+:root[data-theme="light"] .benchmark-row-selected:hover {
+  border-color: #b8a4e5;
+  background: #f1edfa;
+}
+
+:root[data-theme="light"] .benchmark-bar-track {
+  background: #e7eaf1;
+}
+
 .code-tab-header {
   display: flex;
   flex-wrap: wrap;
