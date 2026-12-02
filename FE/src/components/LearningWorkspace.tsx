@@ -304,11 +304,13 @@ function ProfilePage({
 
 type WorkspaceProps = {
   user: UserProfile
+  theme: 'light' | 'dark'
   onLogout: (error?: string) => Promise<void>
   onProfileChange: (user: UserProfile) => void
+  onThemeChange: () => void
 }
 
-export default function LearningWorkspace({ user, onLogout, onProfileChange }: WorkspaceProps) {
+export default function LearningWorkspace({ user, theme, onLogout, onProfileChange, onThemeChange }: WorkspaceProps) {
   const [categories, setCategories] = useState<Category[]>([])
   const route = useMemo(
     () => resolveRoute(window.location.pathname, window.location.search, categories),
@@ -486,6 +488,15 @@ export default function LearningWorkspace({ user, onLogout, onProfileChange }: W
             <h1>{title}</h1><span className="workspace-badge">Learning workspace</span>
           </div>
           <div className="topbar-actions"><SearchBox />
+            <button
+              className="theme-toggle"
+              onClick={onThemeChange}
+              aria-label={`Chuyển sang chế độ ${theme === 'light' ? 'tối' : 'sáng'}`}
+              title={`Chuyển sang chế độ ${theme === 'light' ? 'tối' : 'sáng'}`}
+            >
+              <span aria-hidden="true">{theme === 'light' ? '☾' : '☀'}</span>
+              <span className="theme-toggle-label">{theme === 'light' ? 'Tối' : 'Sáng'}</span>
+            </button>
             <div className="account-wrap">
               <button className="account-button" onClick={() => setAccountMenu((value) => !value)} aria-expanded={accountMenu} aria-label="Tài khoản"><span className="avatar">{(user.full_name || user.username).slice(0, 1).toUpperCase()}</span><span className="account-label">{user.full_name || user.username}</span><span>⌄</span></button>
               {accountMenu && <div className="account-menu"><a href="/profile">Hồ sơ cá nhân</a><button onClick={() => void logout()}>Đăng xuất</button></div>}

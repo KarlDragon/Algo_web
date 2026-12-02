@@ -11,10 +11,18 @@ import { hasSession } from './services/apiClient'
 
 function App() {
   const [mode, setMode] = useState<AuthMode>('login')
+  const [theme, setTheme] = useState<'light' | 'dark'>(() =>
+    window.localStorage.getItem('algovisual-theme') === 'dark' ? 'dark' : 'light',
+  )
   const [user, setUser] = useState<UserProfile | null>(null)
   const [isCheckingSession, setIsCheckingSession] = useState(true)
   const [sessionError, setSessionError] = useState('')
   const { status, isSubmitting, submit, clearStatus } = useAuth()
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme
+    window.localStorage.setItem('algovisual-theme', theme)
+  }, [theme])
 
   useEffect(() => {
     let active = true
@@ -111,6 +119,8 @@ function App() {
       <LearningWorkspace
         onLogout={async (error) => handleLogout(error)}
         onProfileChange={setUser}
+        onThemeChange={() => setTheme((current) => current === 'light' ? 'dark' : 'light')}
+        theme={theme}
         user={user}
       />
     )
