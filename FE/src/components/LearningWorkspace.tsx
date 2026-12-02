@@ -28,6 +28,7 @@ import AlgorithmDetail from './AlgorithmDetail'
 import HistoryPage from './HistoryPage'
 import ComparePage from './ComparePage'
 import QuizPage from './QuizPage'
+import AdminPage from './AdminPage'
 
 type Route =
   | { page: 'home' }
@@ -35,6 +36,7 @@ type Route =
   | { page: 'search'; query: string }
   | { page: 'favorites' }
   | { page: 'profile' }
+  | { page: 'admin' }
   | { page: 'history' }
   | { page: 'compare'; ids: string[] }
   | { page: 'quiz'; slug: string }
@@ -52,6 +54,7 @@ function resolveRoute(pathname: string, search: string, categories: Category[]):
     return { page: 'quiz', slug: decodeURIComponent(parts[1]) }
   }
   if (parts[0] === 'history') return { page: 'history' }
+  if (parts[0] === 'admin') return { page: 'admin' }
   if (parts[0] === 'compare') {
     const ids = (new URLSearchParams(search).get('ids') ?? '')
       .split(',')
@@ -334,6 +337,7 @@ export default function LearningWorkspace({ user, theme, onLogout, onProfileChan
     route.page === 'algorithm' ? (detail?.name ?? 'Thuật toán') :
     route.page === 'category' ? (categories.find((item) => item.slug === route.slug)?.name ?? 'Danh mục') :
     route.page === 'profile' ? 'Hồ sơ cá nhân' :
+    route.page === 'admin' ? 'Quản trị hệ thống' :
     route.page === 'favorites' ? 'Thuật toán yêu thích' :
     route.page === 'history' ? 'Lịch sử học tập' :
     route.page === 'compare' ? 'So sánh thuật toán' :
@@ -381,7 +385,7 @@ export default function LearningWorkspace({ user, theme, onLogout, onProfileChan
             const result = await searchAlgorithms(routeQuery)
             if (active) setList(result)
           }
-        } else if (route.page === 'profile' || route.page === 'history' || route.page === 'compare') {
+        } else if (route.page === 'profile' || route.page === 'history' || route.page === 'compare' || route.page === 'admin') {
           if (active) setList(null)
         } else {
           const category = route.page === 'category'
@@ -475,10 +479,11 @@ export default function LearningWorkspace({ user, theme, onLogout, onProfileChan
           <a className={route.page === 'history' ? 'nav-active' : ''} href="/history">◷ <span>Lịch sử học</span></a>
           <a className={route.page === 'compare' ? 'nav-active' : ''} href="/compare">⇄ <span>So sánh</span></a>
           <a className={route.page === 'profile' ? 'nav-active' : ''} href="/profile">◉ <span>Hồ sơ cá nhân</span></a>
+          {user.role === 'ADMIN' && <a className={route.page === 'admin' ? 'nav-active' : ''} href="/admin">⚙ <span>Quản trị hệ thống</span></a>}
         </nav>
         <div className="sidebar-bottom">
           <div className="learning-tip"><span>✦</span><strong>Mỗi ngày, một bước tiến</strong><p>Một thuật toán nhỏ hôm nay. Một bước tiến lớn ngày mai.</p><a href="/algorithms">Tiếp tục khám phá →</a></div>
-          <div className="sidebar-user"><span className="avatar">{(user.full_name || user.username).slice(0, 1).toUpperCase()}</span><div><strong>{user.full_name || user.username}</strong><small>Người học AlgoVisual</small></div></div>
+          <div className="sidebar-user"><span className="avatar">{(user.full_name || user.username).slice(0, 1).toUpperCase()}</span><div><strong>{user.full_name || user.username}</strong><small>{user.role === 'ADMIN' ? 'Quản trị viên' : 'Người học AlgoVisual'}</small></div></div>
         </div>
       </aside>
       <div className="workspace-main">
@@ -532,6 +537,7 @@ export default function LearningWorkspace({ user, theme, onLogout, onProfileChan
             </section>
           )}
           {!loading && route.page === 'profile' && <ProfilePage user={user} onProfileChange={onProfileChange} />}
+          {!loading && route.page === 'admin' && <AdminPage currentUserId={user.id} isAdmin={user.role === 'ADMIN'} />}
         </main>
         <footer className="workspace-footer"><span>© {new Date().getFullYear()} AlgoVisual</span><span>Học thuật toán theo cách của bạn.</span></footer>
       </div>

@@ -113,6 +113,10 @@ def home(user:User=Depends(get_current_user),db:Session=Depends(get_db)):
 def banners(user:User=Depends(get_current_user),db:Session=Depends(get_db)):
     return AlgorithmService(db).banners()
 
+@router.get('/home/banners/admin',response_model=list[BannerResponse])
+def admin_banners(admin:User=Depends(require_admin),db:Session=Depends(get_db)):
+    return AlgorithmService(db).all_banners()
+
 @router.post('/home/banners',status_code=201,response_model=BannerResponse)
 def create_banner(data:BannerInput,admin:User=Depends(require_admin),db:Session=Depends(get_db)):
     return AlgorithmService(db).create_banner(data)

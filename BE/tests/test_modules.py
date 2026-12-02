@@ -225,3 +225,19 @@ def test_08_repeat_put_same_code_language_and_visualization():
             assert len(r.json()['code_samples'])==1
             assert r.json()['code_samples'][0]['code']=='print("updated")'
             assert r.json()['visualization_config']['renderer_key']==f'visualizer-v{i+1}'
+
+
+def test_09_admin_can_list_inactive_banners():
+    with TestClient(app) as client:
+        admin=admin_token(client)
+        user,_=new_user(client,'bannerreader2026','bannerreader@example.com')
+        banner=client.post('/home/banners',headers=admin,json={
+            'title':'Ẩn khỏi trang chủ','image_url':'/img/hidden.svg',
+            'link_url':'/algorithms','is_active':False,
+        })
+        assert banner.status_code==201,banner.text
+        assert client.get('/home/banners',headers=admin).json()==[]
+        assert client.get('/home/banners/admin',headers=user).status_code==403
+        managed=client.get('/home/banners/admin',headers=admin)
+        assert managed.status_code==200,managed.text
+        assert managed.json()==[banner.json()]

@@ -13,7 +13,7 @@ from Services.HomeCache import invalidate as invalidate_home, get_or_build
 
 class AlgorithmService:
     RESERVED_CATEGORY_SLUGS={
-        'algorithm','algorithms','search','favorites','profile','history','compare','quiz'
+        'admin','algorithm','algorithms','search','favorites','profile','history','compare','quiz'
     }
 
     def __init__(self,db:Session):
@@ -186,6 +186,9 @@ class AlgorithmService:
 
     def banners(self):
         return [banner_out(x) for x in self.repo.banners()]
+
+    def all_banners(self):
+        return [banner_out(x) for x in self.repo.all_banners()]
 
     def create_banner(self,data):
         b=HomeBanner(**data.model_dump());self.db.add(b);self.db.commit();invalidate_home();self.db.refresh(b)

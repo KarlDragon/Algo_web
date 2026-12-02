@@ -203,15 +203,15 @@ def test_reserved_category_slugs_are_rejected_on_create_and_update():
         headers, user_id, username = new_user(client, 'slugadmin')
         admin = promote_to_admin(client, headers, user_id, username)
 
-        # Spec reserved set: algorithm, algorithms, search, favorites, profile, history, compare, quiz
-        for reserved in ('history', 'compare', 'quiz', 'algorithms', 'search'):
+        # Reserved routes must not be shadowed by category slugs.
+        for reserved in ('admin', 'history', 'compare', 'quiz', 'algorithms', 'search'):
             created = client.post('/categories', headers=admin, json={
                 'name': f'Reserved {reserved}', 'slug': reserved,
             })
             assert created.status_code == 400, f'{reserved}: {created.text}'
 
         category_id = new_category(client, admin, f'custom-{uuid4().hex[:10]}')
-        for reserved in ('history', 'compare', 'quiz'):
+        for reserved in ('admin', 'history', 'compare', 'quiz'):
             updated = client.put(f'/categories/{category_id}', headers=admin, json={
                 'name': 'Danh mục đổi tên', 'slug': reserved,
             })

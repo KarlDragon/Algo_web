@@ -48,3 +48,6 @@ class AlgorithmRepository:
 
     def banners(self):
         return self.db.scalars(select(HomeBanner).where(HomeBanner.is_active.is_(True)).order_by(HomeBanner.sort_order,HomeBanner.id)).all()
+
+    def all_banners(self):
+        return self.db.scalars(select(HomeBanner).order_by(HomeBanner.sort_order,HomeBanner.id)).all()
